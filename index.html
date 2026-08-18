@@ -511,6 +511,7 @@ function fillExerciseSelect(){
   const part=partSel.value;
   const list=partExercises[part]||[];
   const customList=DB.getCustomExercises();
+  const oldVal = exSel.value;
   exSel.innerHTML="";
   list.forEach(name=>{
     const opt=document.createElement("option");
@@ -532,14 +533,29 @@ function fillExerciseSelect(){
   optOther.innerText="👉手動輸入其他動作";
   exSel.appendChild(optOther);
 
-  if(part==="其他" || exSel.value === "__CUSTOM__"){
-    exSel.style.display = (part === "其他") ? "none" : "block";
-    customEx.style.display="block";
-  }else{
-    exSel.style.display="block";
-    customEx.style.display="none";
+  // 只有切換部位才重置，不要強制覆蓋__CUSTOM__
+  if(oldVal && oldVal !== "__CUSTOM__"){
+    exSel.value = oldVal;
   }
+
+  updateCustomInputVisibility();
   fillLastExerciseData();
+}
+
+function updateCustomInputVisibility(){
+  const part = partSel.value;
+  const selVal = exSel.value;
+  if(part === "其他" || selVal === "__CUSTOM__"){
+    customEx.style.display="block";
+    if(part === "其他"){
+      exSel.style.display="none";
+    }else{
+      exSel.style.display="block";
+    }
+  }else{
+    customEx.style.display="none";
+    exSel.style.display="block";
+  }
 }
 
 function getLastExerciseRecord(exName){
@@ -584,7 +600,10 @@ function fillLastExerciseData(){
 }
 
 partSel.onchange=fillExerciseSelect;
-exSel.onchange=fillLastExerciseData;
+exSel.onchange=function(){
+  updateCustomInputVisibility();
+  fillLastExerciseData();
+};
 customEx.oninput=fillLastExerciseData;
 
 async function saveSet(keepForm){
