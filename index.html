@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>訓練記錄儀表板</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{box-sizing:border-box;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Noto Sans HK,sans-serif;margin:0;padding:0;}
+body{
+    background-color:#0F172A;
+    color:#E2E8F0;
+    padding:16px;
+    max-width:1000px;
+    margin:0 auto;
+    min-height:100vh;
+}
+h1,h2,h3{
+    color:#F1F5F9;
+    margin-bottom:16px;
+    font-weight:600;
+}
+.card{
+    background-color:#1E293B;
+    border:1px solid #334155;
+    border-radius:12px;
+    padding:20px;
+    margin-bottom:18px;
+    box-shadow:0 4px 12px rgba(0,0,0,0.25);
+}
+.row{
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    margin:12px 0;
+    align-items:center;
+}
+label{
+    color:#CBD5E1;
+    font-size:14px;
+    display:block;
+    margin-bottom:6px;
+}
+input,select{
+    background-color:#334155;
+    color:#F1F5F9;
+    border:1px solid #475569;
+    border-radius:8px;
+    padding:12px 14px;
+    font-size:16px;
+    min-height:46px;
+}
+input:focus,select:focus{
+    outline:none;
+    border-color:#3B82F6;
+}
+button{
+    background-color:#1E40AF;
+    color:#FFFFFF;
+    border:none;
+    border-radius:8px;
+    padding:12px 18px;
+    font-size:16px;
+    font-weight:500;
+    cursor:pointer;
+    transition:background 0.2s;
+    min-height:46px;
+}
+button:hover{
+    background-color:#1E3A8A;
+}
+button.del{
+    background-color:#991B1B;
+}
+button.del:hover{
+    background-color:#7F1D1D;
+}
+button.export{
+    background-color:#0F766E;
+}
+button.export:hover{
+    background-color:#065F58;
+}
+button.secondary{
+    background-color:#475569;
+}
+button.secondary:hover{
+    background-color:#334155;
+}
+.top-actions{
+    margin-bottom:20px;
+}
+.tab-bar{
+    display:flex;
+    gap:8px;
+    margin-bottom:20px;
+    flex-wrap:wrap;
+}
+.tab{
+    background-color:#1E293B;
+    border:1px solid #334155;
+    color:#94A3B8;
+    padding:12px 16px;
+    border-radius:8px;
+    cursor:pointer;
+    transition:all 0.2s;
+}
+.tab.active{
+    background-color:#1E40AF;
+    border-color:#1E40AF;
+    color:#FFFFFF;
+}
+.section{
+    display:none;
+}
+.section.active{
+    display:block;
+}
+.set-item{
+    background-color:#273449;
+    border:1px solid #334155;
+    border-radius:8px;
+    padding:14px 16px;
+    margin:10px 0;
+    display:flex;
+    gap:12px;
+    align-items:center;
+    flex-wrap:wrap;
+}
+.history-item{
+    background-color:#273449;
+    border-radius:8px;
+    padding:16px;
+    margin-top:10px;
+}
+.chart-wrap{
+    height:340px;
+    margin-top:12px;
+}
+small{
+    color:#94A3B8;
+}
+
+/* 彈窗 */
+.modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,0.7);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:999;
+    padding:16px;
+}
+.modal-box{
+    background:#1E293B;
+    border-radius:12px;
+    padding:20px;
+    width:100%;
+    max-width:420px;
+    border:1px solid #334155;
+}
+.modal-buttons{
+    display:flex;
+    gap:10px;
+    margin-top:16px;
+    flex-wrap:wrap;
+}
+.hidden{
+    display:none !important;
+}
+</style>
+</head>
+<body>
+<h1>訓練記錄儀表板</h1>
+<div class="top-actions">
+  <button class="export" id="exportCsvBtn">匯出全部紀錄 CSV</button>
+</div>
+
+<div class="tab-bar">
+  <div class="tab active" data-target="tab-strength">重訓記錄</div>
+  <div class="tab" data-target="tab-cardio">有氧記錄</div>
+  <div class="tab" data-target="tab-week">本週總覽</div>
+  <div class="tab" data-target="tab-history">歷史紀錄</div>
+  <div class="tab" data-target="tab-progress">動作進度圖表</div>
+</div>
+
+<!-- ========== 重訓頁面 ========== -->
+<div id="tab-strength" class="section active">
+<div class="card">
+  <h3>新增重訓組</h3>
+  <div class="row">
+    <label>訓練部位</label>
+    <select id="bodyPart">
+      <option value="胸">胸</option>
+      <option value="背">背</option>
+      <option value="腿">腿</option>
+      <option value="手臂">手臂</option>
+      <option value="肩">肩</option>
+      <option value="腹">腹</option>
+      <option value="其他">其他</option>
+    </select>
+  </div>
+  <div class="row">
+    <label>動作</label>
+    <select id="exerciseSelect"></select>
+    <input id="customExercise" placeholder="手動輸入自訂動作名稱" style="display:none;flex:1;">
+  </div>
+  <small>切換動作將自動載入上一次訓練數據；手動輸入動作會自動保存</small>
+  <div class="row">
+    <div>
+      <label>組數</label>
+      <select id="setCountSelect">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+      </select>
+    </div>
+    <div>
+      <label>重量 (kg)</label>
+      <input type="number" step="0.25" min="0" id="weightInput" placeholder="0">
+    </div>
+    <div>
+      <label>次數 Reps</label>
+      <select id="repSelect">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+        <option value="4">4</option>
+        <option value="5">5</option>
+        <option value="6">6</option>
+        <option value="7">7</option>
+        <option value="8">8</option>
+        <option value="9">9</option>
+        <option value="10">10</option>
+        <option value="11">11</option>
+        <option value="12">12</option>
+        <option value="13">13</option>
+        <option value="14">14</option>
+        <option value="15">15</option>
+      </select>
+    </div>
+  </div>
+  <div class="row">
+    <button id="addSetBtn">儲存訓練組</button>
+    <button class="secondary" id="addNextBtn">儲存並新增下一組</button>
+  </div>
+
+  <h4>今日訓練組清單</h4>
+  <div id="todaySetsWrap"></div>
+</div>
+</div>
+
+<!-- ========== 有氧頁面 ========== -->
+<div id="tab-cardio" class="section">
+<div class="card">
+  <h3>新增有氧紀錄</h3>
+  <div class="row">
+    <label>有氧項目</label>
+    <select id="cardioType">
+      <option value="斜坡行走">斜坡行走</option>
+      <option value="跑步機">跑步機</option>
+    </select>
+  </div>
+  <div class="row">
+    <div>
+      <label>時長 (分鐘)</label>
+      <input type="number" id="cardioMin">
+    </div>
+    <div>
+      <label>平均心跳 BPM</label>
+      <input type="number" id="cardioBpm">
+    </div>
+  </div>
+  <div class="row">
+    <button id="addCardioBtn">儲存有氧紀錄</button>
+  </div>
+  <h4>今日有氧清單</h4>
+  <div id="todayCardioWrap"></div>
+</div>
+</div>
+
+<!-- ========== 本週總覽 ========== -->
+<div id="tab-week" class="section">
+<div class="card">
+  <h3>本週訓練總覽</h3>
+  <div id="weekContent"></div>
+</div>
+</div>
+
+<!-- ========== 歷史紀錄頁面 ========== -->
+<div id="tab-history" class="section">
+<div class="card">
+  <h3>查詢歷史日期</h3>
+  <div class="row">
+    <input type="date" id="historyDate">
+    <button id="loadHistoryBtn">載入該日紀錄</button>
+  </div>
+  <div id="historyResult"></div>
+</div>
+</div>
+
+<!-- ========== 動作進度圖表 ========== -->
+<div id="tab-progress" class="section">
+<div class="card">
+  <h3>動作進度追蹤</h3>
+  <div class="row">
+    <select id="progressExerciseSelect">
+      <option value="">--請選擇動作--</option>
+    </select>
+    <select id="chartModeSelect">
+      <option value="both">全部顯示</option>
+      <option value="maxWeight">僅最大重量</option>
+      <option value="volume">僅總Volume</option>
+    </select>
+    <button id="renderChartBtn">繪製進度曲線</button>
+  </div>
+  <div class="chart-wrap">
+    <canvas id="progressChart"></canvas>
+  </div>
+</div>
+</div>
+
+<!-- 編輯彈窗 -->
+<div id="editModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>編輯訓練組</h3>
+    <div class="row">
+      <div>
+        <label>組數</label>
+        <select id="editSetSel">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+          <option value="5">5</option>
+        </select>
+      </div>
+      <div>
+        <label>重量(kg)</label>
+        <input type="number" step="0.25" min="0" id="editWeight">
+      </div>
+      <div>
+        <label>次數</label>
+        <select id="editRepSel">
+          <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option>
+          <option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option>
+          <option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-buttons">
+      <button id="editSaveBtn">儲存修改</button>
+      <button class="secondary" id="editCancelBtn">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 確認彈窗 -->
+<div id="confirmModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>確認操作</h3>
+    <p id="confirmText"></p>
+    <div class="modal-buttons">
+      <button id="confirmOkBtn">確認</button>
+      <button class="secondary" id="confirmCancelBtn">取消</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const partExercises = {
+  "胸":["臥推 Bench Press","上斜啞鈴臥推","夾胸機","飛鳥","俯卧撑","繩索下壓胸"],
+  "背":["引體向上","高位下拉","划船","單手啞鈴划船","直臂下拉","硬拉"],
+  "腿":["臀推 Hip Thrust","深蹲","腿舉","腿彎舉","腿伸展","Standing Abductor"],
+  "手臂":["二頭彎舉","繩索三頭下壓","啞鈴三頭伸展","錘式彎舉","槓鈴彎舉","繩索二頭"],
+  "肩":["啞鈴肩推","側平舉","前平舉","反向飛鳥","槓鈴肩推","斜方肌聳肩"],
+  "腹":["卷腹","懸垂舉腿","俄羅斯轉體","平板支撐","登山跑","仰卧抬腿"],
+  "其他":[]
+};
+
+function getTodayStr(){
+  const d=new Date();
+  return d.toISOString().split('T')[0];
+}
+
+const DB={
+  get(){
+    try{
+      const raw=localStorage.getItem("fitlog");
+      return raw?JSON.parse(raw):{};
+    }catch(e){return {};}
+  },
+  save(data){
+    localStorage.setItem("fitlog",JSON.stringify(data));
+  },
+  getCustomExercises(){
+    try{
+      const raw=localStorage.getItem("fitlog_custom_ex");
+      return raw?JSON.parse(raw):[];
+    }catch(e){return [];}
+  },
+  saveCustomExercise(name){
+    let list=this.getCustomExercises();
+    if(!list.includes(name.trim())){
+      list.push(name.trim());
+      localStorage.setItem("fitlog_custom_ex",JSON.stringify(list));
+    }
+  }
+};
+
+// 彈窗工具
+let confirmResolve=null;
+async function confirmDialog(text){
+  return new Promise(resolve=>{
+    confirmResolve=resolve;
+    document.getElementById("confirmText").innerText=text;
+    document.getElementById("confirmModal").classList.remove("hidden");
+  });
+}
+document.getElementById("confirmOkBtn").onclick=()=>{
+  document.getElementById("confirmModal").classList.add("hidden");
+  if(confirmResolve) confirmResolve(true);
+};
+document.getElementById("confirmCancelBtn").onclick=()=>{
+  document.getElementById("confirmModal").classList.add("hidden");
+  if(confirmResolve) confirmResolve(false);
+};
+
+let editTargetIdx=null;
+function openEditModal(idx,setItem){
+  editTargetIdx=idx;
+  document.getElementById("editSetSel").value=String(setItem.setCount);
+  document.getElementById("editWeight").value=setItem.weight;
+  document.getElementById("editRepSel").value=String(setItem.rep);
+  document.getElementById("editModal").classList.remove("hidden");
+}
+function closeEditModal(){
+  editTargetIdx=null;
+  document.getElementById("editModal").classList.add("hidden");
+}
+document.getElementById("editCancelBtn").onclick=closeEditModal;
+document.getElementById("editSaveBtn").onclick=()=>{
+  const idx=editTargetIdx;
+  const setCnt=parseInt(document.getElementById("editSetSel").value);
+  const w=parseFloat(document.getElementById("editWeight").value);
+  const r=parseInt(document.getElementById("editRepSel").value);
+  if(isNaN(w)||w<0){alert("重量不能為負數");return;}
+  const db=DB.get();
+  const today=getTodayStr();
+  const item=db[today].sets[idx];
+  item.setCount=setCnt;
+  item.weight=w;
+  item.rep=r;
+  DB.save(db);
+  renderTodaySets();
+  closeEditModal();
+};
+
+// CSV匯出
+document.getElementById("exportCsvBtn").onclick=function(){
+  const db=DB.get();
+  let csvLines=[];
+  csvLines.push("日期,部位,動作,組數,重量kg,次數,訓練Volume,有氧類型,有氧分鐘,平均BPM");
+  for(let dateKey in db){
+    const day=db[dateKey];
+    for(let s of (day.sets||[])){
+      const setCnt = s.setCount ?? 1;
+      const vol = (s.weight * s.rep * setCnt).toFixed(2);
+      csvLines.push(`${dateKey},,"${s.exercise}",${setCnt},${s.weight},${s.rep},${vol},,,`);
+    }
+    for(let c of (day.cardios||[])){
+      csvLines.push(`${dateKey},,,,,,,"${c.type}",${c.minutes},${c.bpm}`);
+    }
+  }
+  const csvText = "\uFEFF" + csvLines.join("\n");
+  const blob = new Blob([csvText],{type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href=url;
+  a.download=`fitlog_${getTodayStr()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
+// 切換分頁
+document.querySelectorAll(".tab").forEach(tab=>{
+  tab.onclick=()=>{
+    document.querySelectorAll(".tab").forEach(x=>x.classList.remove("active"));
+    document.querySelectorAll(".section").forEach(x=>x.classList.remove("active"));
+    tab.classList.add("active");
+    const target=tab.dataset.target;
+    document.getElementById(target).classList.add("active");
+    if(target==="tab-week") renderWeekOverview();
+    if(target==="tab-progress") fillProgressExerciseSelect();
+  }
+});
+
+const partSel=document.getElementById("bodyPart");
+const exSel=document.getElementById("exerciseSelect");
+const customEx=document.getElementById("customExercise");
+const setCountSel=document.getElementById("setCountSelect");
+const repSel=document.getElementById("repSelect");
+const weightInput=document.getElementById("weightInput");
+
+function fillExerciseSelect(){
+  const part=partSel.value;
+  const list=partExercises[part]||[];
+  const customList=DB.getCustomExercises();
+  exSel.innerHTML="";
+  list.forEach(name=>{
+    const opt=document.createElement("option");
+    opt.value=name;opt.innerText=name;
+    exSel.appendChild(opt);
+  });
+  if(customList.length>0){
+    const group=document.createElement("optgroup");
+    group.label="自訂動作";
+    customList.forEach(n=>{
+      const opt=document.createElement("option");
+      opt.value=n;opt.innerText=n;
+      group.appendChild(opt);
+    });
+    exSel.appendChild(group);
+  }
+  const optOther=document.createElement("option");
+  optOther.value="__CUSTOM__";
+  optOther.innerText="👉手動輸入其他動作";
+  exSel.appendChild(optOther);
+
+  if(part==="其他" || exSel.value === "__CUSTOM__"){
+    exSel.style.display = (part === "其他") ? "none" : "block";
+    customEx.style.display="block";
+  }else{
+    exSel.style.display="block";
+    customEx.style.display="none";
+  }
+  fillLastExerciseData();
+}
+
+function getLastExerciseRecord(exName){
+  const db=DB.get();
+  let last=null;
+  for(let dateKey in db){
+    const day=db[dateKey];
+    for(let s of day.sets||[]){
+      if(s.exercise===exName){
+        if(!last || dateKey>last.date){
+          last={weight:s.weight,rep:s.rep,setCount:s.setCount??1,date:dateKey};
+        }
+      }
+    }
+  }
+  return last;
+}
+
+function getCurrentExerciseName(){
+  const part=partSel.value;
+  if(part==="其他" || exSel.value==="__CUSTOM__"){
+    return customEx.value.trim();
+  }else{
+    return exSel.value.trim();
+  }
+}
+
+function fillLastExerciseData(){
+  const exName=getCurrentExerciseName();
+  if(!exName) {
+    setCountSel.value="1"; repSel.value="8"; weightInput.value="";
+    return;
+  }
+  const rec=getLastExerciseRecord(exName);
+  if(rec){
+    setCountSel.value=String(rec.setCount);
+    repSel.value=String(rec.rep);
+    weightInput.value=rec.weight;
+  }else{
+    setCountSel.value="1"; repSel.value="8"; weightInput.value="";
+  }
+}
+
+partSel.onchange=fillExerciseSelect;
+exSel.onchange=fillLastExerciseData;
+customEx.oninput=fillLastExerciseData;
+
+async function saveSet(keepForm){
+  const exName=getCurrentExerciseName();
+  const setCount = parseInt(setCountSel.value);
+  const weight=parseFloat(weightInput.value);
+  const rep=parseInt(repSel.value);
+  if(!exName){alert("請填寫動作名稱");return;}
+  if(isNaN(setCount) || setCount<1){alert("組數必須大於0");return;}
+  if(isNaN(weight)||weight<0||isNaN(rep)){alert("請輸入有效的重量與次數，重量不可負數");return;}
+  // 保存自訂動作
+  if((partSel.value==="其他"||exSel.value==="__CUSTOM__")){
+    DB.saveCustomExercise(exName);
+    fillExerciseSelect();
+  }
+  const today=getTodayStr();
+  const db=DB.get();
+  if(!db[today]) db[today]={sets:[],cardios:[]};
+  db[today].sets.push({exercise:exName,setCount:setCount,weight,rep,time:new Date().toLocaleTimeString()});
+  DB.save(db);
+  renderTodaySets();
+  if(keepForm){
+    weightInput.value="";
+  }else{
+    setCountSel.value="1"; repSel.value="8"; weightInput.value="";
+  }
+}
+document.getElementById("addSetBtn").onclick=()=>saveSet(false);
+document.getElementById("addNextBtn").onclick=()=>saveSet(true);
+
+function renderTodaySets(){
+  const wrap=document.getElementById("todaySetsWrap");
+  const db=DB.get();
+  const day=db[getTodayStr()]||{sets:[]};
+  wrap.innerHTML="";
+  if(day.sets.length===0){
+    wrap.innerHTML="<p style='color:#94A3B8;'>今日尚無訓練組</p>";
+    return;
+  }
+  day.sets.forEach((s,idx)=>{
+    const sc = s.setCount ?? 1;
+    const div=document.createElement("div");
+    div.className="set-item";
+    div.innerHTML=`<span>${s.exercise}</span>
+    <span>${sc}組｜${s.weight} kg × ${s.rep}次</span>
+    <small>${s.time}</small>
+    <button class="secondary edit-btn" data-idx="${idx}">編輯</button>
+    <button class="del del-btn" data-idx="${idx}">刪除</button>`;
+    wrap.appendChild(div);
+  });
+  wrap.querySelectorAll(".edit-btn").forEach(btn=>{
+    btn.onclick=()=>{
+      const idx=Number(btn.dataset.idx);
+      openEditModal(idx, day.sets[idx]);
+    };
+  });
+  wrap.querySelectorAll(".del-btn").forEach(btn=>{
+    btn.onclick=async ()=>{
+      const ok=await confirmDialog("確定要刪除此筆訓練紀錄？");
+      if(!ok) return;
+      const idx=Number(btn.dataset.idx);
+      const db=DB.get();
+      const day=db[getTodayStr()];
+      day.sets.splice(idx,1);
+      DB.save(db);
+      renderTodaySets();
+    };
+  });
+}
+
+// 有氧
+document.getElementById("addCardioBtn").onclick=()=>{
+  const ctype=document.getElementById("cardioType").value;
+  const min=parseFloat(document.getElementById("cardioMin").value);
+  const bpm=parseInt(document.getElementById("cardioBpm").value);
+  if(isNaN(min)||isNaN(bpm)){alert("請填時長與心跳");return;}
+  const today=getTodayStr();
+  const db=DB.get();
+  if(!db[today]) db[today]={sets:[],cardios:[]};
+  db[today].cardios.push({type:ctype,minutes:min,bpm:bpm});
+  DB.save(db);
+  renderTodayCardio();
+  document.getElementById("cardioMin").value="";
+  document.getElementById("cardioBpm").value="";
+};
+
+function renderTodayCardio(){
+  const wrap=document.getElementById("todayCardioWrap");
+  const db=DB.get();
+  const day=db[getTodayStr()]||{cardios:[]};
+  wrap.innerHTML="";
+  if(day.cardios.length===0){
+    wrap.innerHTML="<p style='color:#94A3B8;'>今日尚無有氧紀錄</p>";
+    return;
+  }
+  day.cardios.forEach((c,idx)=>{
+    const div=document.createElement("div");
+    div.className="set-item";
+    div.innerHTML=`<span>${c.type}</span>
+    <span>${c.minutes}分鐘｜平均${c.bpm} BPM</span>
+    <button class="del" data-cidx="${idx}">刪除</button>`;
+    wrap.appendChild(div);
+  });
+  wrap.querySelectorAll(".del").forEach(btn=>{
+    btn.onclick=async ()=>{
+      const ok=await confirmDialog("確定刪除此筆有氧紀錄？");
+      if(!ok) return;
+      const idx=Number(btn.dataset.cidx);
+      const db=DB.get();
+      const day=db[getTodayStr()];
+      day.cardios.splice(idx,1);
+      DB.save(db);
+      renderTodayCardio();
+    };
+  });
+}
+
+// 本週總覽【已修正：加入有氧數據】
+function renderWeekOverview(){
+  const db=DB.get();
+  const now=new Date();
+  const day=now.getDay();
+  const monday=new Date(now);
+  monday.setDate(now.getDate() - (day===0?6:day-1));
+  let weekDays=[];
+  let totalWeekVol=0;
+  let trainedDays=0;
+  let totalWeekCardioMin = 0;
+  for(let i=0;i<7;i++){
+    const d=new Date(monday);
+    d.setDate(monday.getDate()+i);
+    const ds=d.toISOString().split('T')[0];
+    weekDays.push(ds);
+  }
+  let html="";
+  for(const ds of weekDays){
+    const dayData=db[ds];
+    if(!dayData){
+      html+=`<div class="history-item"><p>${ds}</p><p style="color:#94A3B8">無訓練</p></div>`;
+      continue;
+    }
+    let vol=0;
+    dayData.sets.forEach(s=>{vol+=s.weight*s.rep*(s.setCount??1);});
+    totalWeekVol+=vol;
+
+    let cardioMinToday = 0;
+    let cardioTextList = [];
+    if(dayData.cardios && dayData.cardios.length>0){
+      dayData.cardios.forEach(c=>{
+        cardioMinToday += c.minutes;
+        cardioTextList.push(`${c.type} ${c.minutes}分鐘 / ${c.bpm}BPM`);
+      });
+    }
+    totalWeekCardioMin += cardioMinToday;
+
+    if(dayData.sets.length>0 || cardioTextList.length>0){
+      trainedDays+=1;
+    }
+
+    let setText=dayData.sets.map(s=>`${s.exercise} ${s.setCount}×${s.rep} ${s.weight}kg`).join("；");
+    let cardioHtml = cardioTextList.length>0 ? `<br><small>有氧：${cardioTextList.join("｜")}</small>` : "";
+
+    html+=`<div class="history-item">
+      <p><strong>${ds}</strong>｜Volume: ${vol.toFixed(1)}kg ${cardioMinToday>0?"｜有氧:"+cardioMinToday+"分":""}</p>
+      <p>${setText||"無重訓"}${cardioHtml}</p>
+    </div>`;
+  }
+  document.getElementById("weekContent").innerHTML=`
+    <p style="font-size:18px;margin-bottom:12px;">
+      本週總Volume：${totalWeekVol.toFixed(1)} kg｜訓練天數：${trainedDays}/7｜有氧總時長：${totalWeekCardioMin.toFixed(0)} 分鐘
+    </p>
+    ${html}
+  `;
+}
+
+// 歷史查詢
+document.getElementById("historyDate").value=getTodayStr();
+document.getElementById("loadHistoryBtn").onclick=()=>{
+  const selDate=document.getElementById("historyDate").value;
+  const db=DB.get();
+  const day=db[selDate];
+  const resWrap=document.getElementById("historyResult");
+  if(!day){
+    resWrap.innerHTML="<p>該日沒有訓練紀錄</p>";
+    return;
+  }
+  let vol=0;
+  day.sets.forEach(s=>{const sc=s.setCount??1;vol += s.weight*s.rep*sc;});
+  let setsHtml=day.sets.map(s=>{const sc=s.setCount??1;return `${s.exercise}｜${sc}組｜${s.weight}kg ×${s.rep}`;}).join("<br>");
+  let cardioHtml=day.cardios.map(c=>`${c.type}｜${c.minutes}分鐘｜${c.bpm}BPM`).join("<br>");
+  resWrap.innerHTML=`
+  <div class="history-item">
+    <h4>${selDate}</h4>
+    <p>訓練總Volume：${vol.toFixed(1)} kg</p>
+    <p style="margin:8px 0;"><strong>重訓紀錄</strong><br>${setsHtml||"無"}</p>
+    <p><strong>有氧紀錄</strong><br>${cardioHtml||"無"}</p>
+  </div>
+  `;
+};
+
+// 圖表
+let chartObj=null;
+function getAllExerciseList(){
+  const db=DB.get();
+  const exSet=new Set();
+  for(let d in db){
+    const day=db[d];
+    for(let s of day.sets||[]){exSet.add(s.exercise);}
+  }
+  return Array.from(exSet);
+}
+function fillProgressExerciseSelect(){
+  const sel=document.getElementById("progressExerciseSelect");
+  sel.innerHTML="<option value=''>--請選擇動作--</option>";
+  getAllExerciseList().forEach(name=>{
+    const opt=document.createElement("option");
+    opt.value=name;opt.innerText=name;
+    sel.appendChild(opt);
+  });
+}
+document.getElementById("renderChartBtn").onclick=()=>{
+  const exSel=document.getElementById("progressExerciseSelect");
+  const modeSel=document.getElementById("chartModeSelect");
+  const targetEx=exSel.value;
+  const chartMode=modeSel.value;
+  if(!targetEx){alert("請選擇動作");return;}
+  const db=DB.get();
+  const dayMap={};
+  for(let dateKey in db){
+    const day=db[dateKey];
+    const arr=day.sets.filter(s=>s.exercise===targetEx);
+    if(arr.length===0) continue;
+    let maxW=0;let vol=0;
+    arr.forEach(s=>{
+      const sc=s.setCount??1;
+      if(s.weight>maxW) maxW=s.weight;
+      vol += s.weight*s.rep*sc;
+    });
+    dayMap[dateKey]={maxWeight:maxW,volume:vol};
+  }
+  const dateList=Object.keys(dayMap).sort();
+  if(dateList.length < 1){
+    alert("找不到此動作的訓練數據");
+    return;
+  }
+  if(dateList.length ===1){
+    alert("僅有1天數據，只能顯示單點，需要至少兩個不同訓練日期才會出現進度曲線");
+  }
+  const maxWList=dateList.map(d=>dayMap[d].maxWeight);
+  const volList=dateList.map(d=>dayMap[d].volume);
+  const ctx=document.getElementById("progressChart").getContext("2d");
+  if(chartObj) chartObj.destroy();
+  let datasets=[];
+  if(chartMode==="both"||chartMode==="maxWeight"){
+    datasets.push({label:"最大重量(kg)",data:maxWList,borderColor:"#3B82F6",backgroundColor:"rgba(59,130,246,0.15)",yAxisID:"y1",tension:0.2});
+  }
+  if(chartMode==="both"||chartMode==="volume"){
+    datasets.push({label:"當日總Volume(kg)",data:volList,borderColor:"#F59E0B",backgroundColor:"rgba(245,158,11,0.15)",yAxisID:"y2",tension:0.2});
+  }
+  chartObj=new Chart(ctx,{
+    data:{labels:dateList,datasets:datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:"#CBD5E1"}},
+        tooltip:{
+          callbacks:{
+            label:function(ctx){
+              const i=ctx.dataIndex;
+              const d=dateList[i];
+              const item=dayMap[d];
+              return [`${ctx.dataset.label}: ${ctx.parsed.y}`,`日期:${d}`];
+            }
+          }
+        }
+      },
+      scales:{
+        x:{grid:{color:"#334155"},ticks:{color:"#94A3B8"}},
+        y1:{type:"linear",position:"left",grid:{color:"#334155"},ticks:{color:"#94A3B8"},title:{display:true,text:"最大重量 kg",color:"#CBD5E1"}},
+        y2:{type:"linear",position:"right",grid:{drawOnChartArea:false},ticks:{color:"#94A3B8"},title:{display:true,text:"總Volume kg",color:"#CBD5E1"}}
+      }
+    }
+  });
+};
+
+fillExerciseSelect();
+renderTodaySets();
+renderTodayCardio();
+</script>
+</body>
+</html>
